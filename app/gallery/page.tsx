@@ -19,6 +19,7 @@ type GalleryItem = {
 
 const materialGroups = ['แผ่นโปร่งแสง', 'แผ่นทึบแสง'];
 const categorySeparator = ' / ';
+const imagesPerPage = 12;
 
 const belongsToGroup = (item: GalleryItem, group: string) =>
   item.gallery_categories?.name.startsWith(group + categorySeparator) ?? false;
@@ -45,6 +46,7 @@ export default function GalleryPage() {
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [materialGroup, setMaterialGroup] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -103,25 +105,30 @@ export default function GalleryPage() {
   const galleryItems = categoryId
     ? groupItems.filter((item) => item.gallery_categories?.id === categoryId)
     : groupItems;
+  const pageCount = Math.ceil(galleryItems.length / imagesPerPage);
+  const pageStart = (page - 1) * imagesPerPage;
+  const pageItems = galleryItems.slice(pageStart, pageStart + imagesPerPage);
   const currentImage = galleryItems[currentImageIndex];
   const getImageAlt = (item?: GalleryItem) => item?.alt || item?.title || "รูปผลงานติดตั้งกันสาด";
 
   const selectCategory = (id: string) => {
     setCategoryId(id);
+    setPage(1);
     setCurrentImageIndex(0);
     setLightboxOpen(false);
   };
 
-  // Smooth scroll function
-  const scrollToGallery = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    const gallerySection = document.getElementById('gallery-grid');
-    if (gallerySection) {
-      gallerySection.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start'
-      });
-    }
+  const scrollToGallery = (event?: React.MouseEvent<HTMLAnchorElement>) => {
+    event?.preventDefault();
+    document.getElementById('gallery-grid')?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'start',
+    });
+  };
+
+  const changePage = (nextPage: number) => {
+    setPage(nextPage);
+    scrollToGallery();
   };
 
   const openLightbox = (index: number) => {
@@ -235,8 +242,8 @@ export default function GalleryPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1 sm:gap-2 lg:gap-3">
-              {galleryItems.map((item, index) => (
-                <div key={item.id} className="group w-full cursor-pointer" onClick={() => openLightbox(index)}>
+              {pageItems.map((item, index) => (
+                <div key={item.id} className="group w-full cursor-pointer" onClick={() => openLightbox(pageStart + index)}>
                   <div className="relative w-full overflow-hidden" style={{ aspectRatio: "4/3" }}>
                     <Image
                       src={item.image_url}
@@ -256,6 +263,21 @@ export default function GalleryPage() {
                 </div>
               ))}
             </div>
+          )}
+          {pageCount > 1 && (
+            <nav aria-label="หน้าแกลเลอรี" className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button type="button" disabled={page === 1} onClick={() => changePage(page - 1)}
+                className="rounded-full border border-[#1E2E4F] bg-white px-4 py-2 text-sm font-semibold text-[#1E2E4F] hover:bg-gray-100 disabled:opacity-40">
+                ก่อนหน้า
+              </button>
+              <span aria-live="polite" className="text-sm tabular-nums text-gray-700">
+                หน้า {page} / {pageCount}
+              </span>
+              <button type="button" disabled={page === pageCount} onClick={() => changePage(page + 1)}
+                className="rounded-full bg-[#1E2E4F] px-4 py-2 text-sm font-semibold text-white hover:bg-[#314874] disabled:opacity-40">
+                ถัดไป
+              </button>
+            </nav>
           )}
           
           {/* View All Button */}
