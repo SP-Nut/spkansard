@@ -17,8 +17,33 @@ type GalleryItem = {
   gallery_categories?: { id: string; name: string } | null;
 };
 
+const materialGroups = ['แผ่นโปร่งแสง', 'แผ่นทึบแสง'];
+const categorySeparator = ' / ';
+
+const belongsToGroup = (item: GalleryItem, group: string) =>
+  item.gallery_categories?.name.startsWith(group + categorySeparator) ?? false;
+
+function GalleryFilter({ label, options, value, onChange }: {
+  label: string;
+  options: [string, string][];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="mb-4 flex flex-wrap justify-center gap-2">
+      {options.map(([id, name]) => (
+        <button key={id} type="button" aria-pressed={value === id}
+          className={`rounded-full px-4 py-2 text-sm font-medium ${value === id
+            ? 'bg-[#1E2E4F] text-white' : 'bg-white text-[#1E2E4F] hover:bg-gray-200'}`}
+          onClick={() => onChange(id)}>{name}</button>
+      ))}
+    </div>
+  );
+}
+
 export default function GalleryPage() {
   const [items, setItems] = useState<GalleryItem[]>([]);
+  const [materialGroup, setMaterialGroup] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -66,15 +91,26 @@ export default function GalleryPage() {
     };
   }, []);
 
+  const availableGroups = materialGroups.filter((group) => items.some((item) => belongsToGroup(item, group)));
+  const groupItems = materialGroup ? items.filter((item) => belongsToGroup(item, materialGroup)) : items;
   const categories = new Map<string, string>();
-  for (const { gallery_categories: category } of items) {
-    if (category) categories.set(category.id, category.name);
+  for (const { gallery_categories: category } of groupItems) {
+    if (category) {
+      categories.set(category.id, materialGroup ? category.name.slice(materialGroup.length + categorySeparator.length) : category.name);
+    }
   }
+  const categoryOptions = [...categories].sort((a, b) => a[1].localeCompare(b[1], 'th'));
   const galleryItems = categoryId
-    ? items.filter((item) => item.gallery_categories?.id === categoryId)
-    : items;
+    ? groupItems.filter((item) => item.gallery_categories?.id === categoryId)
+    : groupItems;
   const currentImage = galleryItems[currentImageIndex];
   const getImageAlt = (item?: GalleryItem) => item?.alt || item?.title || "รูปผลงานติดตั้งกันสาด";
+
+  const selectCategory = (id: string) => {
+    setCategoryId(id);
+    setCurrentImageIndex(0);
+    setLightboxOpen(false);
+  };
 
   // Smooth scroll function
   const scrollToGallery = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -170,20 +206,17 @@ export default function GalleryPage() {
 
       <section id="gallery-grid" className="pt-12 sm:pt-16 lg:pt-20 pb-12 sm:pb-16 lg:pb-20 bg-gray-50">
         <div className="max-w-7xl mx-auto px-1 sm:px-2 lg:px-4">
-          {categories.size > 0 && (
-            <div role="group" aria-label="กรองตามหมวดหมู่ผลงาน" className="mb-6 flex flex-wrap justify-center gap-2">
-              {[['', 'ทั้งหมด'], ...[...categories].sort((a, b) => a[1].localeCompare(b[1], 'th'))]
-                .map(([id, name]) => (
-                  <button key={id} type="button" aria-pressed={categoryId === id}
-                    className={`rounded-full px-4 py-2 text-sm font-medium ${categoryId === id
-                      ? 'bg-[#1E2E4F] text-white' : 'bg-white text-[#1E2E4F] hover:bg-gray-200'}`}
-                    onClick={() => {
-                      setCategoryId(id);
-                      setCurrentImageIndex(0);
-                      setLightboxOpen(false);
-                    }}>{name}</button>
-                ))}
-            </div>
+          {availableGroups.length > 0 && (
+            <GalleryFilter label="กรองตามประเภทแผ่น" value={materialGroup}
+              options={[['', 'ทั้งหมด'], ...availableGroups.map((group): [string, string] => [group, group])]}
+              onChange={(group) => {
+                setMaterialGroup(group);
+                selectCategory('');
+              }} />
+          )}
+          {categoryOptions.length > 0 && (materialGroup || availableGroups.length === 0) && (
+            <GalleryFilter label="กรองตามชนิดวัสดุ" value={categoryId}
+              options={[['', 'ทุกชนิดวัสดุ'], ...categoryOptions]} onChange={selectCategory} />
           )}
           
           {loading ? (
